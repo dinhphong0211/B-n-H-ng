@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trình Quản lý Đơn Hàng</title>
+    
+    <!-- MỚI: Khai báo PWA -->
+    <link rel="manifest" href="manifest.json">
+    <!-- MỚI: Màu sắc cho thanh công cụ trình duyệt (Safari/Chrome) -->
+    <meta name="theme-color" content="#ffffff">
+    <!-- MỚI: Icon cho Apple -->
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Sử dụng font Inter */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Tùy chỉnh mũi tên của input number */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white p-6 md:p-8 rounded-xl shadow-lg w-full max-w-lg">
+        
+        <!-- Phần Tiêu đề -->
+        <h1 class="text-2xl md:text-3xl font-bold text-center text-gray-800 mb-6">
+            📝 Báo Cáo Bán Hàng
+        </h1>
+
+        <!-- Phần Nhập Số Lượng -->
+        <div class="mb-6">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">1. Nhập Số Lượng</h2>
+            <div id="item-list" class="space-y-4">
+                <!-- Các mặt hàng sẽ được JS chèn vào đây -->
+            </div>
+        </div>
+
+        <!-- Nút Tính Toán -->
+        <div class="text-center my-6">
+            <button id="calculate-btn" class="w-full bg-blue-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-blue-700 transition duration-200 text-lg">
+                Tính Số Lượng Bán
+            </button>
+        </div>
+
+        <!-- Đường phân cách -->
+        <hr class="my-6">
+
+        <!-- Phần Hiển Thị Kết Quả -->
+        <div>
+            <h2 class="text-xl font-semibold text-gray-700 mb-4">
+                2. Kết Quả Đã Bán
+            </h2>
+            <div id="result-container">
+                <ul id="order-summary" class="space-y-2">
+                    <li class="text-gray-500 italic text-center">Hãy nhập số lượng và nhấn "Tính toán".</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Danh sách các nguyên liệu cơ bản
+            const items = [
+                'Vỏ bánh', 'Bò', 'Tôm', 'Gà', 
+                'Xúc xích', 'Trứng', 'Phô mai'
+            ];
+            
+            // Danh sách các công thức, xếp theo thứ tự ưu tiên
+            const recipes = [
+                {
+                    name: 'Burger Bò Trứng',
+                    ingredients: { 'Vỏ bánh': 1, 'Bò': 1, 'Trứng': 1 },
+                    color: 'text-green-600',
+                    bgColor: 'bg-green-50'
+                },
+                {
+                    name: 'Burger Tôm',
+                    ingredients: { 'Vỏ bánh': 1, 'Tôm': 1 },
+                    color: 'text-purple-600',
+                    bgColor: 'bg-purple-50'
+                },
+                {
+                    name: 'Burger Gà',
+                    ingredients: { 'Vỏ bánh': 1, 'Gà': 1 },
+                    color: 'text-orange-600',
+                    bgColor: 'bg-orange-50'
+                },
+                {
+                    name: 'Burger Trứng',
+                    ingredients: { 'Vỏ bánh': 1, 'Trứng': 1 },
+                    color: 'text-yellow-600',
+                    bgColor: 'bg-yellow-50'
+                },
+                {
+                    name: 'Burger Xúc Xích',
+                    ingredients: { 'Vỏ bánh': 1, 'Xúc xích': 1 },
+                    color: 'text-red-600',
+                    bgColor: 'bg-red-50'
+                }
+            ];
+
+            const itemList = document.getElementById('item-list');
+            const summaryList = document.getElementById('order-summary');
+            const calculateBtn = document.getElementById('calculate-btn');
+
+            // 1. Tạo danh sách các mục nhập
+            items.forEach(item => {
+                const itemRow = document.createElement('div');
+                itemRow.className = 'flex justify-between items-center bg-gray-50 p-3 rounded-lg';
+                
+                const itemName = document.createElement('label');
+                itemName.textContent = item;
+                itemName.className = 'text-lg text-gray-700 font-medium';
+                
+                const inputWrapper = document.createElement('div');
+                inputWrapper.className = 'flex items-center gap-2';
+
+                const id = item.replace(/\s+/g, '-');
+
+                // Input cho "Nhận hàng"
+                const inputNhan = document.createElement('input');
+                inputNhan.type = 'number';
+                inputNhan.min = '0';
+                inputNhan.placeholder = 'Nhận'; // "Received"
+                inputNhan.id = `item-nhan-${id}`;
+                inputNhan.className = 'quantity-input w-20 h-10 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-center font-semibold';
+                
+                // Input cho "Trả hàng"
+                const inputTra = document.createElement('input');
+                inputTra.type = 'number';
+                inputTra.min = '0';
+                inputTra.placeholder = 'Trả'; // "Returned"
+                inputTra.id = `item-tra-${id}`;
+                inputTra.className = 'quantity-input w-20 h-10 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-center font-semibold';
+
+                inputWrapper.appendChild(inputNhan);
+                inputWrapper.appendChild(inputTra);
+                
+                itemRow.appendChild(itemName);
+                itemRow.appendChild(inputWrapper);
+                itemList.appendChild(itemRow);
+            });
+
+            // 2. Hàm tính toán và hiển thị đơn hàng
+            function calculateAndDisplaySummary() {
+                summaryList.innerHTML = ''; 
+                
+                const quantities = {};
+                
+                items.forEach(item => {
+                    const id = item.replace(/\s+/g, '-');
+                    const elNhan = document.getElementById(`item-nhan-${id}`);
+                    const elTra = document.getElementById(`item-tra-${id}`);
+
+                    const valNhan = parseInt(elNhan.value, 10) || 0;
+                    const valTra = parseInt(elTra.value, 10) || 0;
+
+                    const netQuantity = valNhan - valTra;
+                    quantities[item] = Math.max(0, netQuantity);
+                });
+
+                const comboResults = {};
+                let hasItems = false;
+
+                // --- Logic Tính Combo ---
+                recipes.forEach(recipe => {
+                    let maxCombos = Infinity;
+                    
+                    for (const ingredient in recipe.ingredients) {
+                        const requiredAmount = recipe.ingredients[ingredient];
+                        const availableAmount = quantities[ingredient] || 0;
+                        maxCombos = Math.min(maxCombos, Math.floor(availableAmount / requiredAmount));
+                    }
+
+                    if (maxCombos === Infinity) maxCombos = 0;
+
+                    if (maxCombos > 0) {
+                        hasItems = true;
+                        if (comboResults[recipe.name]) {
+                             comboResults[recipe.name].amount += maxCombos;
+                        } else {
+                             comboResults[recipe.name] = { amount: maxCombos, ...recipe };
+                        }
+                        for (const ingredient in recipe.ingredients) {
+                            quantities[ingredient] -= maxCombos * recipe.ingredients[ingredient];
+                        }
+                    }
+                });
+                // --- Kết thúc Logic ---
+
+                // --- Hiển thị kết quả ---
+                
+                // 1. Hiển thị số lượng Combos đã làm được
+                for (const comboName in comboResults) {
+                    const result = comboResults[comboName];
+                    appendSummaryItem(comboName, result.amount, result.color, result.bgColor);
+                }
+
+                // 2. Hiển thị các nguyên liệu còn lại trong kho
+                for (const item in quantities) {
+                    const amount = quantities[item];
+                    if (amount > 0) {
+                        hasItems = true;
+                        let isRecipeIngredient = recipes.some(recipe => recipe.ingredients[item]);
+                        const label = isRecipeIngredient ? `${item} (còn lại)` : item;
+                        
+                        appendSummaryItem(label, amount, 'text-gray-800', 'bg-blue-50');
+                    }
+                }
+                
+                if (!hasItems) {
+                    const li = document.createElement('li');
+                    li.className = 'text-gray-500 italic text-center';
+                    li.textContent = 'Không có món nào được bán.';
+                    summaryList.appendChild(li);
+                }
+            }
+
+            // Hàm phụ để thêm mục vào danh sách kết quả
+            function appendSummaryItem(name, quantity, textColor, bgColor) {
+                const li = document.createElement('li');
+                li.className = `py-2 px-3 rounded-md flex justify-between ${bgColor}`;
+                li.innerHTML = `
+                    <span class="font-medium ${textColor}">${name}</span>
+                    <span class="font-bold ${textColor}">x ${quantity}</span>
+                `;
+                summaryList.appendChild(li);
+            }
+
+            // 3. Thêm trình lắng nghe sự kiện "click" cho nút
+            calculateBtn.addEventListener('click', calculateAndDisplaySummary);
+        });
+    </script>
+
+    <!-- MỚI: Kích hoạt Service Worker để chạy offline -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(registration => {
+                        console.log('ServiceWorker Đã đăng ký: ', registration.scope);
+                    })
+                    .catch(err => {
+                        console.log('ServiceWorker Đăng ký thất bại: ', err);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>
+
+
